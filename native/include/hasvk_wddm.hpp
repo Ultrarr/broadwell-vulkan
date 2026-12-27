@@ -94,6 +94,7 @@ public:
    uint64_t driver_version() const { return driver_version_; }
    uint32_t execution_state();
    LUID adapter_luid() const { return luid_; }
+   uint32_t device_id() const { return device_id_; }
    std::wstring adapter_name;
 private:
    friend class Buffer;
@@ -108,6 +109,7 @@ private:
    std::atomic<uint64_t> paging_pending_{0}, paging_gpu_waited_{0};
    uint64_t driver_version_ = 0;
    LUID luid_{};
+   uint32_t device_id_ = 0;
    /* Buffers are created and destroyed concurrently with submissions (the C
     * API holds no lock around their kernel calls): buffers_ has its own lock. */
    std::mutex buffers_mutex_;

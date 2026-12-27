@@ -42,6 +42,7 @@ Device::Device(uint32_t client_hint, std::vector<uint8_t> context_private, bool 
       check(CreateDXGIFactory1(IID_PPV_ARGS(&factory)), "CreateDXGIFactory1");
       LUID luid{};
       bool found = false;
+      UINT found_device_id = 0;
       for (UINT i = 0;; ++i) {
          ComPtr<IDXGIAdapter1> adapter;
          HRESULT hr = factory->EnumAdapters1(i, &adapter);
@@ -49,15 +50,17 @@ Device::Device(uint32_t client_hint, std::vector<uint8_t> context_private, bool 
          check(hr, "EnumAdapters1");
          DXGI_ADAPTER_DESC1 desc{};
          check(adapter->GetDesc1(&desc), "GetDesc1");
-         if (desc.VendorId == 0x8086 && desc.DeviceId == 0x162b && !(desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE)) {
+         if (desc.VendorId == 0x8086 && (desc.DeviceId == 0x162b || desc.DeviceId == 0x1616) && !(desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE)) {
+            found_device_id = desc.DeviceId;
             luid = desc.AdapterLuid;
             adapter_name = desc.Description;
             found = true;
             break;
          }
       }
-      if (!found) throw std::runtime_error("Hardware Iris 6100 (8086:162b) not found");
+      if (!found) throw std::runtime_error("Intel HD 5500 (8086:1616) or Iris 6100 (8086:162b) not found");
       luid_ = luid;
+      device_id_ = found_device_id;
       D3DKMT_OPENADAPTERFROMLUID open{};
       open.AdapterLuid = luid;
       check(D3DKMTOpenAdapterFromLuid(&open), "OpenAdapterFromLuid");

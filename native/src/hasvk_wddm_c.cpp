@@ -116,7 +116,7 @@ extern "C" int hasvk_wddm_device_get_info(hasvk_wddm_device *device, hasvk_wddm_
    return checked([&] {
       std::lock_guard<std::mutex> lock(device->mutex);
       LUID luid = device->native.adapter_luid();
-      *out = {device->native.driver_version(), 0x8086, 0x162b, luid.LowPart, luid.HighPart};
+      *out = {device->native.driver_version(), 0x8086, device->native.device_id(), luid.LowPart, luid.HighPart};
    });
 }
 extern "C" int hasvk_wddm_reserve(hasvk_wddm_device *device, uint64_t bytes, uint64_t requested, uint64_t *out)

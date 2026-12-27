@@ -252,6 +252,7 @@ static const char *const verified_device_extensions[] = {
  * (anv_device.c, built as anv_wddm_capabilities.c), then the limits of this
  * port: Vulkan 1.2, one WDDM allocation of at most 128 MiB, no external
  * handles, not a conformant implementation. */
+static uint16_t wddm_device_id;
 static void apply_upstream_capabilities(struct anv_physical_device *physical)
 {
    struct vk_device_extension_table upstream_extensions; struct vk_features upstream_features; struct vk_properties upstream;
@@ -267,7 +268,7 @@ static void apply_upstream_capabilities(struct anv_physical_device *physical)
    memcpy(p->deviceLUID, ours.deviceLUID, VK_LUID_SIZE); p->deviceLUIDValid = true; p->deviceNodeMask = 1;
    memcpy(p->driverUUID, "HASVK-WDDM-DRV01", VK_UUID_SIZE);
    memset(p->deviceUUID, 0, VK_UUID_SIZE);
-   const uint16_t ids[2] = {0x8086, 0x162b}; memcpy(p->deviceUUID, ids, sizeof(ids)); memcpy(p->deviceUUID + 8, ours.deviceLUID, VK_LUID_SIZE);
+   const uint16_t ids[2] = {0x8086, wddm_device_id}; memcpy(p->deviceUUID, ids, sizeof(ids)); memcpy(p->deviceUUID + 8, ours.deviceLUID, VK_LUID_SIZE);
    memset(&p->conformanceVersion, 0, sizeof(p->conformanceVersion));
    p->maxMemoryAllocationCount = ANV_WDDM_MAX_BOS;
    p->maxMemoryAllocationSize = ANV_WDDM_MAX_BO_BYTES;
@@ -309,6 +310,7 @@ static VkResult enumerate(struct vk_instance *base)
    int queried = hasvk_wddm_device_get_info(check, &adapter);
    if (hasvk_wddm_device_destroy(check)) return vk_error(instance, VK_ERROR_INITIALIZATION_FAILED);
    if (queried) return VK_ERROR_INITIALIZATION_FAILED;
+   wddm_device_id = (uint16_t)adapter.device_id;
    struct anv_physical_device *physical = vk_zalloc(&base->alloc, sizeof(*physical), 8, VK_SYSTEM_ALLOCATION_SCOPE_INSTANCE);
    if (!physical) return VK_ERROR_OUT_OF_HOST_MEMORY;
    struct vk_physical_device_dispatch_table dispatch;
@@ -319,7 +321,7 @@ static VkResult enumerate(struct vk_instance *base)
    VkResult result = vk_physical_device_init(&physical->vk, base, NULL, NULL, NULL, &dispatch);
    if (result != VK_SUCCESS) { vk_free(&base->alloc, physical); return result; }
    physical->instance = instance;
-   if (!intel_get_device_info_for_build(0x162b, &physical->info)) {
+   if (!intel_get_device_info_for_build(wddm_device_id, &physical->info)) {
       vk_physical_device_finish(&physical->vk); vk_free(&base->alloc, physical); return VK_ERROR_INITIALIZATION_FAILED;
    }
    /* How many threads of a stage can own scratch space (register spills, large
@@ -386,10 +388,11 @@ static VkResult enumerate(struct vk_instance *base)
    struct vk_properties *p = &physical->vk.properties;
    p->apiVersion = VK_API_VERSION_1_0;
    p->driverVersion = VK_MAKE_VERSION(0, 1, 0);
-   p->vendorID = 0x8086; p->deviceID = 0x162b; p->deviceType = VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU;
+   p->vendorID = 0x8086; p->deviceID = wddm_device_id; p->deviceType = VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU;
    memcpy(p->deviceLUID, &adapter.luid_low, 4); memcpy(p->deviceLUID + 4, &adapter.luid_high, 4);
    p->deviceLUIDValid = true; p->deviceNodeMask = 1;
-   snprintf(p->deviceName, sizeof(p->deviceName), "Intel Iris 6100 (HasVK/WDDM)");
+   snprintf(p->deviceName, sizeof(p->deviceName), "%s (HasVK/WDDM)",
+            wddm_device_id == 0x1616 ? "Intel HD Graphics 5500" : "Intel Iris 6100");
    anv_wddm_pipeline_cache_uuid(p->pipelineCacheUUID);
    p->maxMemoryAllocationCount = 4096;
    p->maxStorageBufferRange = 128u << 20;
